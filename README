@@ -1,43 +1,51 @@
-# Smart Medicine Reminder System (NodeMCU + KiwisIoT)
+# IoT-Based Smart Medicine Reminder System
 
-Keeping track of multiple daily medications is easy to mess up—and hardcoded pill reminders get annoying the moment a prescription changes. This project is an IoT-based **Smart Medicine Reminder System** built with a **NodeMCU ESP8266** and **NTP internet time**, connected to [KiwisIoT](https://kiwisiot.in) for remote scheduling, live status tracking, and in-app notifications.
+This project is a connected, multi-medicine reminder built with a **NodeMCU ESP8266**, **NTP internet time**, and **[KiwisIoT](https://kiwisiot.in)**. Instead of hardcoding pill schedules into the microcontroller, caregivers can push or update medicine timings remotely from the cloud, get notified when a dose is due, and track whether it was taken—all without re-flashing the board.
 
-If you're looking for the full step-by-step build walkthrough and wiring notes, check out the [Hackster.io project blog](https://www.hackster.io/kggopi666/iot-based-smart-medicine-reminder-system-with-kiwisiot-60485e).
+For the full build story, architecture breakdown, and step-by-step walkthrough, check out the [Hackster.io project blog](https://www.hackster.io/kggopi666/iot-based-smart-medicine-reminder-system-with-kiwisiot-60485e).
+
+---
 
 ## How It Works
 
-Instead of relying on the cloud to wake up the board at the exact second a dose is due, the NodeMCU caches the medicine schedules locally and checks them against NTP time every second:
+The NodeMCU syncs its clock over Wi-Fi using NTP (`Asia/Kolkata`) and listens for schedule updates pushed from your [KiwisIoT](https://kiwisiot.in) panel. Schedules are cached locally on the board so the buzzer and LEDs still fire on time even if the internet briefly drops.
 
-* **Remote Scheduling:** Caregivers can add, update, or disable up to 8 medicines (with up to 3 reminder times each) directly from the [KiwisIoT](https://kiwisiot.in) dashboard without re-flashing the ESP8266.
-* **Local Alerts:** When a dose is due, the buzzer sounds and the Red LED turns on. Even if Wi-Fi drops briefly, the cached schedule and synced clock keep local alerts working.
-* **Cloud Notifications & Confirmation:** The NodeMCU triggers a KiwisIoT Logic & Events notification when a dose is due. Once the patient or caregiver confirms the dose (`TAKEN` or `NOT_TAKEN`) from the app, the buzzer turns off, the Green LED flashes, and the status updates on the dashboard.
+When a scheduled minute hits:
+1. The **Red LED** and **Buzzer** turn on locally.
+2. The NodeMCU pushes the medicine name, dosage, and a due-alert trigger to KiwisIoT, firing an in-app notification via Logic & Events.
+3. Once the patient or caregiver confirms the dose from the dashboard, the alarm stops, the **Green LED** flashes for a second, and the dose status (`TAKEN` or `NOT_TAKEN`) is logged back to the cloud.
 
-## Hardware Connections
+---
 
-| Component | NodeMCU Pin | Purpose |
+## Hardware & Wiring
+
+Connect the components to a **NodeMCU 1.0 (ESP-12E Module)**:
+
+| Component | NodeMCU Pin | Notes |
 | :--- | :--- | :--- |
 | **Buzzer (+)** | `D5` | Audible reminder alarm |
-| **Red LED** (with 220Ω resistor) | `D6` | Active reminder indicator |
-| **Green LED** (with 220Ω resistor) | `D7` | Dose confirmation flash |
-| **All Grounds** | `GND` | Common ground |
+| **Red LED** | `D6` | Active reminder indicator (use a 220Ω resistor) |
+| **Green LED** | `D7` | Confirmation indicator (use a 220Ω resistor) |
+| **Common Ground** | `GND` | Connects buzzer (-), Red LED cathode, and Green LED cathode |
+
+---
 
 ## KiwisIoT Dashboard Setup
 
-Create a panel named **`Smart_Medicine_Reminder`** on [kiwisiot.in](https://kiwisiot.in) and map the widgets to these channel IDs:
+Create a panel named **`Smart_Medicine_Reminder`** on [kiwisiot.in](https://kiwisiot.in), grab your **Topic ID**, and map the following channels:
 
-| Channel | Direction | Purpose |
-| :--- | :--- | :--- |
-| **10** | Cloud → Device | Push medicine schedule commands |
-| **11** | Device → Cloud | Medicine due event trigger (`1` / `0`) |
-| **12** | Cloud → Device | Patient response (`1` = Taken, `2` = Not Taken) |
-| **13** | Device → Cloud | Device online status |
-| **14** | Device → Cloud | Current medicine name |
-| **15** | Device → Cloud | Dosage info |
-| **16** | Device → Cloud | Dose confirmation status |
+| Channel | Direction | Widget Type | Purpose |
+| :--- | :--- | :--- | :--- |
+| **10** | Cloud → Device | Text / Command Input | Push medicine schedule updates |
+| **11** | Device → Cloud | Indicator | Medicine due trigger (`1` / `0`) |
+| **12** | Cloud → Device | Command Input / Button | Patient response (`1` = Taken, `2` = Not Taken) |
+| **13** | Device → Cloud | Indicator | Device online status |
+| **14** | Device → Cloud | Display | Current medicine name |
+| **15** | Device → Cloud | Display | Dosage information |
+| **16** | Device → Cloud | Display | Dose status (`TAKEN` / `NOT_TAKEN`) |
 
 ### Schedule Command Format (Channel 10)
-
-Send pipe-separated strings to manage schedules on the fly:
+Send pipe-separated commands to add, update, or disable medicines (supports up to 8 medicines with 3 times each):
 
 ```text
 ID|Name|Dosage|HH:MM,HH:MM|Enabled(1/0)
@@ -46,21 +54,23 @@ ID|Name|Dosage|HH:MM,HH:MM|Enabled(1/0)
 * **Add / Update:** `MED001|Paracetamol|1 tablet|08:00,13:00,21:00|1`
 * **Disable:** `MED001|Paracetamol|1 tablet|08:00,13:00,21:00|0`
 
-To get phone alerts when a dose is due, add a **Logic & Events** rule (`MEDICINE_DUE_ALERT`) that sends an in-app notification whenever Channel `11` equals `1`.
+### Notification Rule (Logic & Events)
+* **Rule Name:** `MEDICINE_DUE_ALERT`
+* **Condition:** Channel `11` equals `1`
+* **Action:** Send In-App Notification (*"Medicine reminder: Your scheduled medicine is due. Please check your medicine schedule."*)
+
+---
 
 ## Getting Started (Arduino IDE)
 
-1. Open `smart_medicine_reminder.ino` in the **Arduino IDE**.
-2. Install the **ESP8266 Board Package** and select **NodeMCU 1.0 (ESP-12E Module)**.
-3. Install the official [KiwisIoT Arduino Library](https://github.com/Kiwistron/KiwisIoT) from GitHub or the Arduino Library Manager.
-4. Enter your Wi-Fi credentials and KiwisIoT Topic ID at the top of the sketch:
+1. Install the **ESP8266 Board Package** in Arduino IDE and select **NodeMCU 1.0 (ESP-12E Module)**.
+2. Install the [KiwisIoT Arduino Library](https://github.com/Kiwistron/KiwisIoT) via Library Manager or by downloading it from GitHub.
+3. Open `smart_medicine_reminder.ino` and fill in your Wi-Fi and KiwisIoT credentials:
    ```cpp
    const char* ssid = "YOUR_WIFI_NAME";
    const char* password = "YOUR_WIFI_PASSWORD";
    const char* topic = "YOUR_KIWISIOT_TOPIC_ID";
    ```
-5. Flash the board and open the Serial Monitor at `115200` baud to verify Wi-Fi, NTP sync, and cloud connection.
+4. Upload the sketch and open the Serial Monitor at `115200` baud to verify Wi-Fi, NTP sync, and cloud messages.
 
----
-
-*Want to explore more ESP8266/ESP32 templates? Take a look at the [KiwisIoT Projects repository](https://github.com/Kiwistron/KiwisIoT-Projects). If you ever want to prototype or extend this same dashboard workflow on a PC or Raspberry Pi instead of a microcontroller, KiwisIoT also has an official [Python library (`kiwisiot`)](https://pypi.org/project/kiwisiot/) you can install via `pip install kiwisiot`.*
+If you're looking for more ESP8266/ESP32 templates to build on top of this, the [KiwisIoT Projects repository](https://github.com/Kiwistron/KiwisIoT-Projects) has plenty of working examples. And if you ever want to port this same workflow to a Raspberry Pi or test dashboard channels directly from a laptop, KiwisIoT also has a [Python library](https://pypi.org/project/kiwisiot/) (`pip install kiwisiot`) that works with the exact same channel setup.
