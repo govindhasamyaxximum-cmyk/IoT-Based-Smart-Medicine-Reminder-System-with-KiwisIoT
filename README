@@ -2,7 +2,7 @@
 
 Keeping track of multiple daily medications is easy to mess up—and hardcoded pill reminders get annoying the moment a prescription changes. This project is an IoT-based **Smart Medicine Reminder System** built with a **NodeMCU ESP8266** and **NTP internet time**, connected to [KiwisIoT](https://kiwisiot.in) for remote scheduling, live status tracking, and in-app notifications.
 
-If you're looking for the full step-by-step build walkthrough and wiring notes, check out the [Hackster.io project blog](YOUR_HACKSTER_BLOG_LINK).
+If you're looking for the full step-by-step build walkthrough and wiring notes, check out the [Hackster.io project blog](https://www.hackster.io/kggopi666/iot-based-smart-medicine-reminder-system-with-kiwisiot-60485e).
 
 ## How It Works
 
